@@ -1,0 +1,144 @@
+<main class="page" :class="{ 'is-active': currentPage === 'eval' }" aria-label="AI Research Evaluator">
+  <div class="dash-head">
+    <div class="wrap">
+      <div class="dash-title">
+        <div>
+          <h1 id="eval-heading">Research Evaluator <span style="font-size:.5em;color:var(--muted);font-weight:500">by AI · Gemini</span></h1>
+          <p style="margin-top:8px;color:var(--muted);font-size:.96rem">Paste a research proposal, project abstract, or any text — the model will score it across the same dimensions the dashboard uses.</p>
+        </div>
+        <div class="dash-summary" role="group" aria-label="Evaluation statistics">
+          <div class="ds">
+            <div class="ds-n">{{ evalCount }}</div>
+            <div class="ds-l">Evaluations</div>
+          </div>
+          <div class="ds">
+            <div class="ds-n">{{ evalAvg }}</div>
+            <div class="ds-l">Avg AI score</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap eval-content">
+    <div class="eval-grid">
+      <div>
+        <div class="panel">
+          <div class="panel-eye"><h3>Text to evaluate</h3><span class="eyebrow">Paste research text below</span></div>
+          <div>
+            <textarea
+              v-model="evalText"
+              rows="10"
+              class="eval-textarea"
+              placeholder="Paste a research proposal, project abstract, or project description here…&#10;&#10;Example: &#34;This project proposes installing a 1.4 MWp photovoltaic array on the main building roof...&#34;"
+              aria-label="Research text input for AI evaluation"
+              @keydown="handleKeydown"
+            ></textarea>
+          </div>
+          <div class="eval-actions">
+            <button
+              class="btn btn-primary"
+              :disabled="evalLoading"
+              @click="handleEvaluate"
+              aria-label="Evaluate text with AI"
+            >
+              <span>{{ evalLoading ? 'Evaluating…' : 'Evaluate with Gemini' }}</span>
+              <span v-if="evalLoading" class="eval-spinner"></span>
+            </button>
+            <button class="btn btn-ghost" @click="clearEval" aria-label="Clear input">Clear</button>
+            <span class="eval-status mono">{{ statusText }}</span>
+          </div>
+          <div v-if="evalError" class="eval-error" role="alert">{{ evalError }}</div>
+        </div>
+
+        <div class="panel" style="margin-top:20px">
+          <div class="panel-eye"><h3>Evaluation history</h3><span class="eyebrow">{{ evalHistory.length }} saved</span></div>
+          <div class="eval-history-list">
+            <template v-if="evalHistory.length > 0">
+              <button
+                v-for="(entry, index) in [...evalHistory].reverse()"
+                :key="index"
+                class="syn"
+                @click="loadHistoryEntry(entry)"
+              >
+                <div class="syn-top">
+                  <span class="syn-name"><span style="color:var(--tu-red);font-weight:600">{{ entry.result.total }}</span>/100</span>
+                  <span class="syn-score">{{ entry.result.band }}</span>
+                </div>
+                <div class="syn-note">{{ entry.text.slice(0, 80) }}{{ entry.text.length > 80 ? '…' : '' }} — <span style="color:var(--faint)">{{ new Date(entry.timestamp).toLocaleTimeString() }}</span></div>
+              </button>
+            </template>
+            <div v-else class="eval-history-empty">
+              No evaluations yet. Paste text and click "Evaluate with Gemini".
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel" style="min-height:300px">
+          <div class="panel-eye"><h3>AI evaluation results</h3><span class="eyebrow">Scored per dimension</span></div>
+
+          <div v-if="!evalResult" class="eval-result-empty">
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="opacity:.4;margin-bottom:12px"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <p style="font-size:.9rem">Submit your first text to see an AI-scored evaluation here.</p>
+          </div>
+
+          <div v-else>
+            <div class="score-hero" style="margin-bottom:4px">
+              <div class="score-band">{{ evalResult.band }}</div>
+              <div class="big">{{ evalResult.total }}<small>/100</small></div>
+            </div>
+            <p style="font-size:.9rem;color:var(--muted);line-height:1.5;margin-bottom:18px;padding-bottom:18px;border-bottom:1px solid var(--line)">{{ evalResult.summary || 'No summary provided.' }}</p>
+            <div class="breakdown">
+              <div v-for="s in evalResult.scores" :key="s.k" class="bd-row">
+                <div class="bd-name">{{ s.name }}<span class="w">· wt {{ Math.round(s.weight * 100) }}</span></div>
+                <div class="bd-track"><div class="bd-fill" :class="{ red: s.red }" :style="{ width: `${s.score}%` }"></div></div>
+                <div class="bd-val"><b>{{ Math.round(s.score) }}</b>/100 → +{{ s.contrib.toFixed(1) }}<br><span v-if="s.rationale" style="font-size:.72rem;color:var(--faint);font-weight:400">{{ s.rationale }}</span></div>
+              </div>
+            </div>
+            <div style="margin-top:20px;padding-top:16px;border-top:1px dashed var(--line)">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <span class="eyebrow">Raw AI response</span>
+                <button class="btn btn-ghost" style="font-size:.75rem;padding:5px 12px" @click="toggleRaw" :aria-expanded="showRaw">
+                  {{ showRaw ? 'Hide raw output' : 'Show raw output' }}
+                </button>
+              </div>
+              <pre v-if="showRaw" class="eval-raw-output">{{ evalRaw }}</pre>
+            </div>
+            <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+              <button class="btn btn-ghost" style="font-size:.82rem;padding:8px 14px" @click="saveToHistory" aria-label="Save this evaluation to history">💾 Save to history</button>
+              <button class="btn btn-ghost" style="font-size:.82rem;padding:8px 14px;color:var(--d-energy);border-color:var(--d-energy)" @click="toggleApplyPicker" aria-label="Use these scores as AI overlay for a project">📊 Apply to a project</button>
+            </div>
+            <div v-if="showApplyPicker" class="eval-apply-picker">
+              <label for="eval-project-sel" style="font-size:.82rem;font-weight:600;display:block;margin-bottom:8px">Choose a project to overlay AI scores:</label>
+              <select id="eval-project-sel" v-model="selectedProjectId" style="width:100%;font-family:var(--sans);font-size:.85rem;padding:8px 12px;border:1px solid var(--line-strong);border-radius:6px;background:var(--paper);color:var(--ink)" aria-label="Select project">
+                <option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option>
+              </select>
+              <button class="btn btn-primary" style="margin-top:10px;font-size:.82rem;padding:8px 14px" @click="applyOverlay">Apply overlay</button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="overlayCount > 0" class="panel" style="margin-top:20px">
+          <div class="panel-eye"><h3>AI overlay applied</h3><span class="eyebrow">Per-project</span></div>
+          <div style="display:grid;gap:8px">
+            <div v-for="(overlay, projectId) in evalOverlays" :key="projectId" class="eval-overlay-row">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                <span class="dim-dot" :style="{ background: getProjectDimColor(projectId) }" aria-hidden="true"></span>
+                <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem">{{ getProjectName(projectId) }}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+                <span class="eval-overlay-compare" :title="`AI score: ${overlay.total} vs computed: ${getProjectScore(projectId)}`">
+                  <span style="font-weight:600;color:var(--tu-red)">{{ overlay.total }}</span>
+                  <span style="color:var(--faint);font-weight:400;font-size:.85em"> vs {{ getProjectScore(projectId) }}</span>
+                </span>
+                <span class="pill" :class="getProjectStatus(projectId)">{{ getProjectStatus(projectId) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>

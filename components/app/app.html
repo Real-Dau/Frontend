@@ -1,0 +1,50 @@
+<site-nav :current-page="currentPage" :is-dark="isDark" @go="go" @scroll-to="scrollToSection" @toggle-theme="toggleTheme"></site-nav>
+<div class="diag-rule"></div>
+<landing-page
+  :current-page="currentPage"
+  :dimension-summaries="dimensionSummaries"
+  :hero-stats="heroStats"
+  :weight-segments="weightSegments"
+  :weights="weightDetails"
+  @go="go"
+  @scroll-to="scrollToSection"
+  @select-dimension="selectDimension"
+></landing-page>
+<dashboard-page
+  :current-page="currentPage"
+  :dashboard-count-text="dashboardCountText"
+  :dashboard-summary="dashboardSummary"
+  :dimension-chips="dimensionChips"
+  :dimensions="dimensions"
+  :eval-overlays="evalOverlays"
+  :filtered-projects="filteredProjects"
+  :loading="loading"
+  :all-loaded="allLoaded"
+  :score="scoreProject"
+  :sdg="sdg"
+  :state="state"
+  @open-detail="openDetail"
+  @update-dim="updateDim"
+  @update-query="updateQuery"
+  @update-sort="updateSort"
+  @update-status="updateStatus"
+  @load-more="loadMore"
+></dashboard-page>
+<detail-page
+  :current-page="currentPage"
+  :detail-model="detailModel"
+  :eval-overlays="evalOverlays"
+  :project="selectedProject"
+  @go="go"
+  @open-detail="openDetail"
+></detail-page>
+<eval-page
+  :current-page="currentPage"
+  :projects="projects"
+  :eval-history="evalHistory"
+  :eval-overlays="evalOverlays"
+  :score="scoreProject"
+  @go="go"
+  @save-history="saveEvalHistoryEntry"
+  @apply-overlay="applyEvalOverlay"
+></eval-page>

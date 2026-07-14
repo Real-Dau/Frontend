@@ -1,0 +1,141 @@
+<main class="page" :class="{ 'is-active': currentPage === 'dashboard' }" aria-label="Project dashboard">
+  <div class="dash-head">
+    <div class="wrap">
+      <div class="dash-title">
+        <div>
+          <h1 id="dashboard-heading">Project dashboard</h1>
+          <p aria-live="polite">{{ dashboardCountText }}</p>
+        </div>
+        <div class="dash-summary" role="group" aria-label="Dashboard statistics">
+          <div v-for="item in dashboardSummary" :key="item.label" class="ds">
+            <div class="ds-n">{{ item.value }}<span class="u">{{ item.unit }}</span></div>
+            <div class="ds-l">{{ item.label }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toolbar" role="search" aria-label="Project filters">
+    <div class="wrap">
+      <div class="toolbar-inner">
+        <div class="search">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+          <input
+            :value="state.q"
+            type="search"
+            placeholder="Search projects, faculties, buildings…"
+            aria-label="Search projects"
+            @input="$emit('update-query', $event.target.value)"
+          />
+        </div>
+        <div class="select-wrap">
+          <label for="sort-select" class="sr-only">Sort projects by</label>
+          <select id="sort-select" :value="state.sort" @change="$emit('update-sort', $event.target.value)" aria-label="Sort projects">
+            <option value="score">Sort · Impact score</option>
+            <option value="cost">Sort · Cost per tonne ↑</option>
+            <option value="co2e">Sort · CO₂e reduction ↓</option>
+          </select>
+        </div>
+      </div>
+      <div class="chips" style="margin-top:12px" role="group" aria-label="Filter by dimension">
+        <button
+          v-for="dimension in dimensionChips"
+          :key="dimension.name"
+          class="chip"
+          :class="{ active: state.dim === dimension.name }"
+          :aria-pressed="state.dim === dimension.name"
+          @click="$emit('update-dim', dimension.name)"
+        >
+          <span v-if="dimension.color" class="cdot" :style="{ background: dimension.color }" aria-hidden="true"></span>{{ dimension.name }}
+        </button>
+      </div>
+      <div class="status-row" role="group" aria-label="Filter by status">
+        <button
+          v-for="status in statuses"
+          :key="status.value"
+          class="chip"
+          :class="{ active: state.status === status.value }"
+          :aria-pressed="state.status === status.value"
+          @click="$emit('update-status', status.value)"
+        >
+          {{ status.label }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="grid" role="list" aria-labelledby="dashboard-heading">
+      <template v-if="filteredProjects.length">
+        <button
+          v-for="project in filteredProjects"
+          :key="project.id"
+          class="card"
+          role="listitem"
+          :aria-label="`${project.name}, ${project.dim}, ${project.status}, Impact score ${score(project)} out of 100`"
+          @click="$emit('open-detail', project.id)"
+        >
+          <div class="card-top">
+            <span class="dim-tag" :style="{ color: (dimensions[project.dim] || {hex:'#666'}).hex }"><span class="dim-dot" :style="{ background: (dimensions[project.dim] || {hex:'#666'}).hex }" aria-hidden="true"></span>{{ project.dim }}</span>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span v-if="evalOverlays[project.id]" class="ai-badge" :title="`AI evaluated: ${evalOverlays[project.id].total}/100 — ${evalOverlays[project.id].band}`" :aria-label="`AI evaluation: ${evalOverlays[project.id].total} out of 100`">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"/><path d="M12 8v4l3 1.5"/></svg>
+                <span>{{ evalOverlays[project.id].total }}</span>
+              </span>
+              <span class="pill" :class="project.status">{{ project.status }}</span>
+            </div>
+          </div>
+          <h3>{{ project.name }}</h3>
+          <div class="card-meta">{{ project.fac }} · {{ project.bldg }}</div>
+          <div class="card-body">
+            <div class="score-block">
+              <div class="score-lab">Impact score</div>
+              <div class="score-val">{{ score(project) }}<small>/100</small></div>
+              <div class="score-bar" role="progressbar" :aria-valuenow="score(project)" aria-valuemin="0" aria-valuemax="100" :aria-label="`Impact score: ${score(project)} out of 100`"><i :style="{ width: `${score(project)}%` }"></i></div>
+            </div>
+            <div class="mini-metrics">
+              <div class="mm"><span class="mm-v">{{ fmt(project.co2e) }}</span><span class="mm-l">tCO₂e/yr</span></div>
+              <div class="mm"><span class="mm-v">€{{ project.eur }}</span><span class="mm-l">per tonne</span></div>
+            </div>
+          </div>
+          <div class="sdg-mini" :aria-label="`SDG alignment: ${project.sdgs.map(id => `SDG ${id}`).join(', ')}`">
+            <span
+              v-for="sdgId in project.sdgs"
+              :key="sdgId"
+              class="sdg-sq"
+              :style="{ background: sdg[sdgId][1] }"
+              :title="`SDG ${sdgId} · ${sdg[sdgId][0]}`"
+            >
+              {{ sdgId }}
+            </span>
+          </div>
+        </button>
+      </template>
+      <div v-else class="no-results" role="status">
+        <b>No projects match those filters.</b>
+        Try widening the dimension or status, or clearing the search.
+      </div>
+    </div>
+
+    <div v-if="loading" class="loading-indicator" role="status" aria-label="Loading more projects">
+      <div class="loading-spinner"></div>
+      <span>Loading more projects…</span>
+    </div>
+
+    <div v-if="allLoaded && filteredProjects.length > 0" class="all-loaded" role="status">
+      All {{ filteredProjects.length }} projects loaded
+    </div>
+
+    <div ref="sentinel" class="scroll-sentinel" aria-hidden="true"></div>
+  </div>
+
+  <footer class="foot foot-dashboard">
+    <div class="wrap">
+      <div class="foot-bot foot-dashboard-bot">
+        <span>© 2026 Technische Universität Berlin · Sustain.ALL Impact Tool</span>
+        <span>Emission factors: fixed library v2 · figures illustrative</span>
+      </div>
+    </div>
+  </footer>
+</main>

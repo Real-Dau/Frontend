@@ -1,0 +1,44 @@
+<header class="nav">
+  <div class="wrap nav-inner">
+    <div class="brand">
+      <span class="tu-mark">TU Berlin</span>
+      <span class="brand-name">Sustain<span class="dot">.</span>ALL</span>
+      <span class="brand-sub">Impact&nbsp;Tool</span>
+    </div>
+    <nav class="nav-links" aria-label="Main navigation">
+      <button
+        :class="{ active: currentPage === 'landing' }"
+        @click="$emit('go', 'landing')"
+        :aria-current="currentPage === 'landing' ? 'page' : undefined"
+      >
+        Overview
+      </button>
+      <button
+        :class="{ active: currentPage === 'dashboard' }"
+        @click="$emit('go', 'dashboard')"
+        :aria-current="currentPage === 'dashboard' ? 'page' : undefined"
+      >
+        Dashboard
+      </button>
+      <button
+        :class="{ active: currentPage === 'eval' }"
+        @click="$emit('go', 'eval')"
+        :aria-current="currentPage === 'eval' ? 'page' : undefined"
+      >
+        AI Evaluator
+      </button>
+      <button @click="$emit('scroll-to', 'method')">Method</button>
+    </nav>
+    <button
+      class="theme-toggle"
+      @click="$emit('toggle-theme')"
+      :aria-label="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+      :title="isDark ? 'Switch to light mode' : 'Switch to dark mode'"
+    >
+      {{ isDark ? '☀️' : '🌙' }}
+    </button>
+    <button class="nav-cta" @click="$emit('scroll-to', 'submit')">
+      Submit a project
+    </button>
+  </div>
+</header>

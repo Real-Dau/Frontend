@@ -1,0 +1,12 @@
+{
+  "extends": ["html-validate:recommended"],
+  "rules": {
+    "require-sri": "off",
+    "meta-description": "off",
+    "no-trailing-whitespace": "warn",
+    "element-permitted-content": "off",
+    "attribute-allowed-values": "off",
+    "heading-level": "off",
+    "no-redundant-aria": "warn"
+  }
+}

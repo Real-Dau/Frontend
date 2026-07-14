@@ -1,0 +1,50 @@
+name: Validate Frontend
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install html-validate
+        run: npm install -g html-validate
+
+      - name: Validate HTML
+        run: html-validate index.html --config .htmlvalidate.json
+        continue-on-error: false
+
+      - name: Check file structure
+        run: |
+          echo "Checking required files..."
+          test -f index.html
+          test -f components/app/app.css
+          test -f components/app/app.ts
+          test -f components/app/app.html
+          test -f components/app/app-data.ts
+          test -f components/app/app-utils.ts
+          test -f components/app/app-api.ts
+          test -f components/app/app-appwrite.ts
+          test -f components/app/app-gemini.ts
+          test -f components/site-nav/site-nav.ts
+          test -f components/site-nav/site-nav.html
+          test -f components/landing-page/landing-page.ts
+          test -f components/landing-page/landing-page.html
+          test -f components/dashboard-page/dashboard-page.ts
+          test -f components/dashboard-page/dashboard-page.html
+          test -f components/detail-page/detail-page.ts
+          test -f components/detail-page/detail-page.html
+          test -f components/eval-page/eval-page.ts
+          test -f components/eval-page/eval-page.html
+          echo "All required files present."
